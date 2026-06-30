@@ -20,6 +20,15 @@ import { editor } from "@codingame/monaco-vscode-editor-api";
 
 import * as monaco from "@codingame/monaco-vscode-editor-api";
 import { URI } from "@codingame/monaco-vscode-api/vscode/vs/base/common/uri";
+import { createSwlsWorker } from "swls-wasm/client";
+import type { SwlsConfig } from "swls-wasm/config";
+
+// The minimal editor-api entry (and the service overrides the wrapper loads)
+// never pull in the editor's format contribution, so `editor.formatOnType` /
+// `editor.formatOnPaste` are dead options until `FormatOnType` is registered.
+// This side-effect import registers it into the shared editor contribution
+// registry the editor reads from.
+import "@codingame/monaco-vscode-api/vscode/vs/editor/contrib/format/browser/formatActions";
 
 /**
  * Default way to setup the vscode api, adding turtle, sparql and jsonld extensions.
@@ -31,11 +40,13 @@ export async function setupVscodeApi() {
     viewsConfig: {
       $type: "EditorService",
     },
-    logLevel: LogLevel.Debug,
+    logLevel: LogLevel.Info,
     userConfiguration: {
       json: JSON.stringify({
         // "editor.experimental.asyncTokenization": true,
         "editor.semanticHighlighting.enabled": true,
+        // swls advertises an on-type formatting provider; enable it client-side.
+        "editor.formatOnType": true,
       }),
     },
     advanced: {
@@ -49,23 +60,51 @@ export async function setupVscodeApi() {
   monaco.languages.register(turtleExtension);
   monaco.languages.register(sparqlLdExtension);
   monaco.languages.register(jsonLdExtension);
+  monaco.languages.register(trigExtension);
+  monaco.languages.register(n3Extension);
 }
 
-export type LspOptions = {
-  ontologies?: string[];
-  shapes?: string[];
-};
+// Configuration types forwarded to the server as
+// `initialize.initializationOptions`. Defined once in `swls-wasm` and
+// re-exported here so the editor packages agree on the accepted shape.
+export type {
+  SwlsConfig,
+  SwlsFormatOptions,
+  SwlsDisabledFeature,
+  SwlsCompletionConfig,
+  SwlsPrefixFormat,
+} from "swls-wasm/config";
+
+/**
+ * Options forwarded to the swls language server as
+ * `initialize.initializationOptions`.
+ *
+ * @deprecated Use {@link SwlsConfig} instead; kept as an alias for
+ * backwards compatibility.
+ */
+export type LspOptions = SwlsConfig;
+
 /**
  * Sets up the semantic web language server that can handle the provided language ids.
+ *
+ * Spins up the swls-wasm language server in a dedicated Web Worker internally.
  */
 export async function setupLsp(
-  url: URL,
-  options: LspOptions,
+  options: SwlsConfig,
   ...languageIds: string[]
 ): Promise<LanguageClientWrapper> {
-  const worker = new Worker(url, {
-    type: "module",
+  const worker = createSwlsWorker();
+
+  await new Promise<void>((res) => {
+    const f = (m: MessageEvent) => {
+      if (m.data.method == "swls/ready") {
+        res();
+        worker.removeEventListener("message", f);
+      }
+    };
+    worker.addEventListener("message", f);
   });
+
   const reader = new BrowserMessageReader(worker);
   const writer = new BrowserMessageWriter(worker);
 
@@ -92,7 +131,7 @@ export async function setupLsp(
 
 export const turtleExtension: ILanguageExtensionPoint = {
   id: "turtle",
-  extensions: [".ttl"],
+  extensions: [".ttl", ".owl", ".nt"],
   aliases: ["Turtle", "turtle"],
   mimetypes: ["text/turtle"],
 };
@@ -105,13 +144,27 @@ export const jsonLdExtension: ILanguageExtensionPoint = {
 
 export const sparqlLdExtension: ILanguageExtensionPoint = {
   id: "sparql",
-  extensions: [".sq", ".rq"],
+  extensions: [".sq", ".rq", ".ru", ".sparql"],
   aliases: ["SPARQL"],
   mimetypes: [
     "application/sparql-query",
     "application/sparql",
     "application/sparql-update",
   ],
+};
+
+export const trigExtension: ILanguageExtensionPoint = {
+  id: "trig",
+  extensions: [".trig"],
+  aliases: ["TriG", "trig"],
+  mimetypes: ["application/trig"],
+};
+
+export const n3Extension: ILanguageExtensionPoint = {
+  id: "n3",
+  extensions: [".n3"],
+  aliases: ["N3", "Notation3"],
+  mimetypes: ["text/n3", "text/rdf+n3"],
 };
 
 /**
@@ -125,6 +178,11 @@ export async function addEditor(
 ): Promise<EditorApp> {
   const editorAppConfig: EditorAppConfig = {
     codeResources: {},
+    editorOptions: {
+      "semanticHighlighting.enabled": true,
+      inlayHints: { enabled: "on" },
+      formatOnType: true,
+    },
   };
 
   const editorApp = new EditorApp(editorAppConfig);

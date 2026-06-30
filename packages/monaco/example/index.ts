@@ -1,17 +1,15 @@
 import {
   addEditor,
-  jsonLdExtension,
   setupLsp,
   setupVscodeApi,
+  jsonLdExtension,
   sparqlLdExtension,
   turtleExtension,
-} from "swls-codemirror";
+} from "swls-monaco";
 
 import semwebUrl from "./ontologies/semweb.ttl?url";
 import kgcOntology from "./ontologies/kgc-ontology.ttl?url";
 import kgcShapes from "./ontologies/kgc-shapes.ttl?url";
-
-import workerUrl from "swls-codemirror/lib/lsp-worker.js?url";
 
 const runClient = async () => {
   await setupVscodeApi();
@@ -30,8 +28,10 @@ const runClient = async () => {
 
   // Language client configuration
   const thing = await setupLsp(
-    workerUrl,
     {
+      format: {
+        turtle: false,
+      },
       ontologies: [
         new URL(semwebUrl, window.location.origin).toString(),
         new URL(kgcOntology, window.location.origin).toString(),
@@ -53,7 +53,7 @@ const runClient = async () => {
         .getLanguageClient()!
         .sendNotification("textDocument/didSave", {
           textDocument: {
-            url: "inmemory://app/model.ttl",
+            uri: "inmemory://app/model.ttl",
           },
         });
       console.log("Sent save request");
