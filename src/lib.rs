@@ -85,6 +85,8 @@ fn setup_world(client: WebClient) -> (CommandSender, Vec<SemanticTokenType>) {
     });
 
     swls_lang_turtle::setup_world::<WebClient>(&mut world);
+    swls_lang_trig::setup_world::<WebClient>(&mut world);
+    swls_lang_n3::setup_world::<WebClient>(&mut world);
     swls_lang_jsonld::setup_world::<WebClient>(&mut world);
     swls_lang_sparql::setup_world(&mut world);
 

@@ -1,6 +1,6 @@
 [package]
 name = "swls-wasm"
-version = "0.3.1"
+version = "0.3.4"
 authors = ["ajuvercr <arthur.vercruysse@outlook.com>"]
 edition = "2018"
 
@@ -32,15 +32,19 @@ tracing = "0.1"
 tracing-web = "0.1.3"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 
-# lang-jsonld = { package = "swls-lang-jsonld", version = "0.1.0" }
-# lang-turtle = { package = "swls-lang-turtle", version = "0.1.0" }
-# lang-sparql = { package = "swls-lang-sparql", version = "0.1.0" }
-# lsp-core    = { package = "swls-core",        version = "0.1.0" }
+swls-lang-trig   = { version = "0.2.0", default-features = false }
+swls-lang-n3     = { version = "0.1.0", default-features = false }
+swls-lang-jsonld = { version = "0.2.0", default-features = false }
+swls-lang-turtle = { version = "0.2.0", default-features = false }
+swls-lang-sparql = { version = "0.2.0", default-features = false }
+swls-core        = { version = "0.2.0", default-features = false }
 
-swls-lang-jsonld = { path = "../swls/lang-jsonld/", default-features = false}
-swls-lang-turtle = { path = "../swls/lang-turtle/", default-features = false }
-swls-lang-sparql = { path = "../swls/lang-sparql/", default-features = false }
-swls-core = { path = "../swls/core/", default-features = false, features = ["shapes", "agnostic"] }
+# swls-lang-trig   = { path = "../swls/lang-trig/", default-features = false }
+# swls-lang-n3     = { path = "../swls/lang-n3/", default-features = false }
+# swls-lang-jsonld = { path = "../swls/lang-jsonld/", default-features = false }
+# swls-lang-turtle = { path = "../swls/lang-turtle/", default-features = false }
+# swls-lang-sparql = { path = "../swls/lang-sparql/", default-features = false }
+# swls-core        = { path = "../swls/core/", default-features = false }
 
 
 once_cell = "1.21.3"

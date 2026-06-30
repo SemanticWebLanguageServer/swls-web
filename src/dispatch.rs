@@ -77,9 +77,13 @@ async fn handle_request(
         "textDocument/rename" => call!(RenameParams, rename),
         "textDocument/prepareRename" => call!(TextDocumentPositionParams, prepare_rename),
         "textDocument/formatting" => call!(DocumentFormattingParams, formatting),
+        "textDocument/onTypeFormatting" => {
+            call!(DocumentOnTypeFormattingParams, on_type_formatting)
+        }
         "textDocument/semanticTokens/full" => call!(SemanticTokensParams, semantic_tokens_full),
         "textDocument/inlayHint" => call!(InlayHintParams, inlay_hint),
         "textDocument/codeAction" => call!(CodeActionParams, code_action),
+        "workspace/executeCommand" => call!(ExecuteCommandParams, execute_command),
         other => Err((METHOD_NOT_FOUND, format!("method not found: {}", other))),
     }
 }
