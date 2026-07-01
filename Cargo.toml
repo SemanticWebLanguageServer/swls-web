@@ -20,7 +20,7 @@ wasm-bindgen-futures = { version = "0.4.56", features = [
   "futures-core-03-stream",
 ] }
 
-bevy_ecs = { version = "0.18", default-features = true, features = [
+bevy_ecs = { version = "0.19", default-features = true, features = [
   "multi_threaded"
 ] }
 
