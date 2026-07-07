@@ -21,6 +21,7 @@ import { editor } from "@codingame/monaco-vscode-editor-api";
 import * as monaco from "@codingame/monaco-vscode-editor-api";
 import { URI } from "@codingame/monaco-vscode-api/vscode/vs/base/common/uri";
 import { registerExtension } from "@codingame/monaco-vscode-api/extensions";
+import { configureDefaultWorkerFactory } from "monaco-languageclient/workerFactory";
 import { createSwlsWorker } from "swls-wasm/client";
 import type { SwlsConfig } from "swls-wasm/config";
 
@@ -102,6 +103,12 @@ export async function setupVscodeApi() {
     // 'classic'); it silently fell through to the classic monarch path, leaving
     // the Modern themes and the swls token-type contribution inactive.
     $type: "extended",
+    // Register the standard Monaco worker loaders (TextEditorWorker,
+    // TextMateWorker). Without this the wrapper installs a factory with no
+    // loaders, so every worker request throws "Unimplemented worker" and Monaco
+    // runs the worker code on the main thread ("Could not create web worker(s)"),
+    // which can freeze the UI.
+    monacoWorkerFactory: configureDefaultWorkerFactory,
     viewsConfig: {
       $type: "EditorService",
     },
