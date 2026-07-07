@@ -20,6 +20,7 @@ import { editor } from "@codingame/monaco-vscode-editor-api";
 
 import * as monaco from "@codingame/monaco-vscode-editor-api";
 import { URI } from "@codingame/monaco-vscode-api/vscode/vs/base/common/uri";
+import { registerExtension } from "@codingame/monaco-vscode-api/extensions";
 import { createSwlsWorker } from "swls-wasm/client";
 import type { SwlsConfig } from "swls-wasm/config";
 
@@ -31,12 +32,76 @@ import type { SwlsConfig } from "swls-wasm/config";
 import "@codingame/monaco-vscode-api/vscode/vs/editor/contrib/format/browser/formatActions";
 
 /**
+ * Teaches the editor about the semantic-token types swls emits that are not in
+ * VSCode's standard set: `langTag` (RDF language tags such as the `en` in
+ * `"hi"@en`) and `boolean` (`true` / `false` literals).
+ *
+ * Monaco colors semantic tokens by resolving each token *type* against the
+ * active theme; a type VSCode has never heard of resolves to nothing, so those
+ * tokens stay in the default foreground under every theme (unlike the standard
+ * types `keyword`, `string`, `namespace`, ... which have built-in scope
+ * mappings). Registering a codeless extension fixes that two ways:
+ *
+ *  - `superType` lets each type inherit a color from themes that define
+ *    semantic-token rules by super type.
+ *  - `semanticTokenScopes` maps each type to TextMate scopes that every
+ *    built-in theme colors — `storage.modifier` (matching CodeMirror's
+ *    `langTag -> modifier`) and `constant.language.boolean` are colored in the
+ *    classic *and* modern, light *and* dark default themes — so highlighting
+ *    works out of the box regardless of the selected theme.
+ *
+ * The `id`s must match swls' semantic-token legend exactly.
+ */
+async function registerSwlsSemanticTokenTypes(): Promise<void> {
+  const { whenReady } = registerExtension(
+    {
+      name: "swls-semantic-tokens",
+      publisher: "swls",
+      version: "1.0.0",
+      engines: { vscode: "*" },
+      contributes: {
+        semanticTokenTypes: [
+          {
+            id: "langTag",
+            superType: "type",
+            description: 'RDF language tag, e.g. the `en` in `"hi"@en`.',
+          },
+          {
+            id: "boolean",
+            superType: "keyword",
+            description: "Boolean literal (`true` / `false`).",
+          },
+        ],
+        semanticTokenScopes: [
+          {
+            scopes: {
+              langTag: ["storage.modifier"],
+              boolean: ["constant.language.boolean"],
+            },
+          },
+        ],
+      },
+    },
+    undefined,
+    { system: true },
+  );
+  await whenReady();
+}
+
+/**
  * Default way to setup the vscode api, adding turtle, sparql and jsonld extensions.
  */
 export async function setupVscodeApi() {
   // Setup the default VSCode API wrapper
   const vscodeApiConfig: MonacoVscodeApiConfig = {
-    $type: <any>"default", // switch from classic -> default
+    // "extended" loads the TextMate + theme service overrides (and the built-in
+    // themes). Both are required here: the theme services provide the "Modern"
+    // color themes, and the TextMate service registers the semantic-token-type
+    // extension point that `registerSwlsSemanticTokenTypes` relies on. The
+    // previous `"default"` value is not a valid OverallConfigType ('extended' |
+    // 'classic'); it silently fell through to the classic monarch path, leaving
+    // the Modern themes and the swls token-type contribution inactive.
+    $type: "extended",
     viewsConfig: {
       $type: "EditorService",
     },
@@ -47,6 +112,11 @@ export async function setupVscodeApi() {
         "editor.semanticHighlighting.enabled": true,
         // swls advertises an on-type formatting provider; enable it client-side.
         "editor.formatOnType": true,
+        // The classic "Visual Studio" themes leave most semantic-token scopes
+        // (namespace, property, enum, variable, ...) at the default foreground,
+        // so RDF prefixes/classes/predicates render uncolored. The "Modern"
+        // themes assign colors to those scopes, giving full highlighting.
+        "workbench.colorTheme": "Default Light Modern",
       }),
     },
     advanced: {
@@ -56,6 +126,8 @@ export async function setupVscodeApi() {
   };
   const apiWrapper = new MonacoVscodeApiWrapper(vscodeApiConfig);
   await apiWrapper.start();
+
+  await registerSwlsSemanticTokenTypes();
 
   monaco.languages.register(turtleExtension);
   monaco.languages.register(sparqlLdExtension);
